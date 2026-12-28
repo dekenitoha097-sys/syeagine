@@ -500,14 +500,14 @@ Travaille phase par phase. Chaque phase doit compiler et avoir un résultat obse
 
 À faire :
 
-- [ ] Créer `Scene`, `Entity` et `Transform`.
-- [ ] Commencer avec une architecture simple ; introduire un ECS complet uniquement si le besoin est réel.
-- [ ] Ajouter `MeshRenderer` et `CameraComponent`.
-- [ ] Ajouter un système d'identifiants d'assets.
-- [ ] Importer un modèle glTF/GLB.
-- [ ] Charger des textures.
-- [ ] Séparer les données CPU des ressources GPU.
-- [ ] Gérer les erreurs et les ressources manquantes.
+- [x] Créer `Scene`, `Entity` et `Transform`.
+- [x] Commencer avec une architecture simple ; introduire un ECS complet uniquement si le besoin est réel.
+- [x] Ajouter `MeshRenderer` et `CameraComponent`.
+- [x] Ajouter un système d'identifiants d'assets.
+- [x] Importer un modèle glTF/GLB.
+- [x] Charger des textures.
+- [x] Séparer les données CPU des ressources GPU.
+- [x] Gérer les erreurs et les ressources manquantes.
 
 **Livrable :** une scène chargée depuis un fichier et non construite entièrement dans le code.
 
@@ -517,15 +517,15 @@ Travaille phase par phase. Chaque phase doit compiler et avoir un résultat obse
 
 À faire :
 
-- [ ] Définir le matériau PBR metallic/roughness.
-- [ ] Ajouter base color, metallic, roughness, normal map et emission.
-- [ ] Implémenter une BRDF microfacet de type Cook-Torrance.
-- [ ] Ajouter une lumière directionnelle.
-- [ ] Ajouter une lumière ponctuelle.
-- [ ] Ajouter une lumière spot.
-- [ ] Ajouter un environnement simple.
-- [ ] Définir une convention de couleur linéaire et sRGB.
-- [ ] Ajouter le tone mapping de base.
+- [x] Définir le matériau PBR metallic/roughness.
+- [x] Ajouter base color, metallic, roughness, normal map et emission.
+- [x] Implémenter une BRDF microfacet de type Cook-Torrance.
+- [x] Ajouter une lumière directionnelle.
+- [x] Ajouter une lumière ponctuelle.
+- [x] Ajouter une lumière spot.
+- [x] Ajouter un environnement simple.
+- [x] Définir une convention de couleur linéaire et sRGB.
+- [x] Ajouter le tone mapping de base.
 
 **Livrable :** une scène avec plusieurs matériaux et lumières, avec une exposition et une couleur cohérentes.
 

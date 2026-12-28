@@ -24,8 +24,10 @@ class NullBuffer final : public Buffer {
 
 class NullTexture final : public Texture {
   public:
-    explicit NullTexture(const TextureDesc &desc) {
-        if (desc.width == 0 || desc.height == 0) {
+    NullTexture(const TextureDesc &desc, std::span<const std::uint8_t> rgbaPixels) {
+        const std::size_t expectedSize = static_cast<std::size_t>(desc.width) * desc.height * 4;
+        if (desc.width == 0 || desc.height == 0 ||
+            (!rgbaPixels.empty() && rgbaPixels.size() != expectedSize)) {
             throw std::invalid_argument("Null texture dimensions must be positive");
         }
     }
@@ -94,7 +96,42 @@ class NullCommandList final : public CommandList {
         indexBufferBound_ = true;
     }
 
+    void bindTexture(const Texture &, std::uint32_t) override {
+        requireRecording();
+        if (!pipelineBound_) {
+            throw std::logic_error("Bind a pipeline before binding a texture");
+        }
+    }
+
     void setUniformMat4(std::string_view, std::span<const float, 16>) override {
+        requireRecording();
+        if (!pipelineBound_) {
+            throw std::logic_error("Bind a pipeline before setting its uniforms");
+        }
+    }
+
+    void setUniformInt(std::string_view, int) override {
+        requireRecording();
+        if (!pipelineBound_) {
+            throw std::logic_error("Bind a pipeline before setting its uniforms");
+        }
+    }
+
+    void setUniformFloat(std::string_view, float) override {
+        requireRecording();
+        if (!pipelineBound_) {
+            throw std::logic_error("Bind a pipeline before setting its uniforms");
+        }
+    }
+
+    void setUniformVec3(std::string_view, std::span<const float, 3>) override {
+        requireRecording();
+        if (!pipelineBound_) {
+            throw std::logic_error("Bind a pipeline before setting its uniforms");
+        }
+    }
+
+    void setUniformVec4(std::string_view, std::span<const float, 4>) override {
         requireRecording();
         if (!pipelineBound_) {
             throw std::logic_error("Bind a pipeline before setting its uniforms");
@@ -145,8 +182,9 @@ class NullRenderDevice final : public RenderDevice {
         return std::make_unique<NullBuffer>(desc, initialData);
     }
 
-    [[nodiscard]] std::unique_ptr<Texture> createTexture(const TextureDesc &desc) override {
-        return std::make_unique<NullTexture>(desc);
+    [[nodiscard]] std::unique_ptr<Texture>
+    createTexture(const TextureDesc &desc, std::span<const std::uint8_t> rgbaPixels) override {
+        return std::make_unique<NullTexture>(desc, rgbaPixels);
     }
 
     [[nodiscard]] std::unique_ptr<Shader> createShader(const ShaderDesc &desc) override {

@@ -7,6 +7,7 @@ option(SYEAGINE_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
+find_package(assimp CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(IMGUI REQUIRED IMPORTED_TARGET imgui)
 
@@ -47,6 +48,16 @@ target_include_directories(syeagine_rhi
 )
 target_link_libraries(syeagine_rhi PUBLIC glfw spdlog::spdlog)
 
+add_library(syeagine_scene_assets
+    engine/assets/asset_store.cpp
+    engine/assets/gltf_importer.cpp
+    engine/assets/stb_image_impl.cpp
+    engine/scene/scene.cpp
+)
+syeagine_configure_target(syeagine_scene_assets)
+target_include_directories(syeagine_scene_assets PUBLIC engine)
+target_link_libraries(syeagine_scene_assets PUBLIC glm::glm PRIVATE assimp::assimp spdlog::spdlog)
+
 add_executable(syeagine_triangle
     examples/triangle/main.cpp
     engine/platform/window/glfw_window.cpp
@@ -73,6 +84,7 @@ target_compile_definitions(syeagine_scene3d PRIVATE
 )
 target_link_libraries(syeagine_scene3d PRIVATE
     syeagine_rhi
+    syeagine_scene_assets
     glfw
     glm::glm
     spdlog::spdlog
@@ -84,4 +96,12 @@ if(BUILD_TESTING)
     syeagine_configure_target(syeagine_rhi_factory_test)
     target_link_libraries(syeagine_rhi_factory_test PRIVATE syeagine_rhi)
     add_test(NAME syeagine.rhi.backend_selection COMMAND syeagine_rhi_factory_test)
+
+    add_executable(syeagine_scene_assets_test tests/unit/scene_assets_test.cpp)
+    syeagine_configure_target(syeagine_scene_assets_test)
+    target_compile_definitions(syeagine_scene_assets_test PRIVATE
+        SYEAGINE_TEST_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/assets"
+    )
+    target_link_libraries(syeagine_scene_assets_test PRIVATE syeagine_scene_assets)
+    add_test(NAME syeagine.scene.assets COMMAND syeagine_scene_assets_test)
 endif()

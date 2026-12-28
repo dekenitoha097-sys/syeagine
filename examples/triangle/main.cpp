@@ -47,10 +47,13 @@ int main() {
 
         auto device = createRenderDevice(GraphicsAPI::OpenGL, &window);
 
-        constexpr std::array<Vertex, 3> vertices{{
-            {{-0.65F, -0.55F}, {1.0F, 0.2F, 0.2F}},
-            {{0.65F, -0.55F}, {0.2F, 1.0F, 0.3F}},
-            {{0.0F, 0.65F}, {0.2F, 0.4F, 1.0F}},
+        constexpr std::array<Vertex, 6> vertices{{
+            {{-0.9F, -0.55F}, {1.0F, 0.2F, 0.2F}},
+            {{-0.1F, -0.55F}, {0.2F, 1.0F, 0.3F}},
+            {{-0.5F, 0.65F}, {0.2F, 0.4F, 1.0F}},
+            {{0.1F, -0.55F}, {1.0F, 0.85F, 0.1F}},
+            {{0.9F, -0.55F}, {1.0F, 0.2F, 0.8F}},
+            {{0.5F, 0.65F}, {0.1F, 0.8F, 1.0F}},
         }};
         const BufferDesc vertexBufferDesc{sizeof(vertices), BufferUsage::Vertex};
         auto vertexBuffer =
