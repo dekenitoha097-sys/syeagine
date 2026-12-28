@@ -58,6 +58,10 @@ class FreeCamera {
         return glm::lookAt(position_, position_ + forwardDirection(), worldUp_);
     }
 
+    [[nodiscard]] const glm::vec3 &position() const noexcept {
+        return position_;
+    }
+
     [[nodiscard]] glm::mat4 projection(float aspectRatio) const {
         return glm::perspective(glm::radians(60.0F), aspectRatio, 0.1F, 100.0F);
     }

@@ -55,12 +55,19 @@ struct OpenGLFunctions {
     PFNGLFRONTFACEPROC frontFace{};
     PFNGLGETUNIFORMLOCATIONPROC getUniformLocation{};
     PFNGLUNIFORMMATRIX4FVPROC uniformMatrix4fv{};
+    PFNGLUNIFORM1IPROC uniform1i{};
+    PFNGLUNIFORM1FPROC uniform1f{};
+    PFNGLUNIFORM3FVPROC uniform3fv{};
+    PFNGLUNIFORM4FVPROC uniform4fv{};
     PFNGLDEBUGMESSAGECALLBACKPROC debugMessageCallback{};
     PFNGLVIEWPORTPROC viewport{};
     PFNGLGENTEXTURESPROC genTextures{};
     PFNGLBINDTEXTUREPROC bindTexture{};
     PFNGLDELETETEXTURESPROC deleteTextures{};
     PFNGLTEXIMAGE2DPROC texImage2D{};
+    PFNGLTEXPARAMETERIPROC texParameteri{};
+    PFNGLACTIVETEXTUREPROC activeTexture{};
+    PFNGLPIXELSTOREIPROC pixelStorei{};
 
     bool load() {
 #define SYEAGINE_LOAD_GL(member, symbol)                                                           \
@@ -104,12 +111,19 @@ struct OpenGLFunctions {
         SYEAGINE_LOAD_GL(frontFace, "glFrontFace")
         SYEAGINE_LOAD_GL(getUniformLocation, "glGetUniformLocation")
         SYEAGINE_LOAD_GL(uniformMatrix4fv, "glUniformMatrix4fv")
+        SYEAGINE_LOAD_GL(uniform1i, "glUniform1i")
+        SYEAGINE_LOAD_GL(uniform1f, "glUniform1f")
+        SYEAGINE_LOAD_GL(uniform3fv, "glUniform3fv")
+        SYEAGINE_LOAD_GL(uniform4fv, "glUniform4fv")
         SYEAGINE_LOAD_GL(debugMessageCallback, "glDebugMessageCallback")
         SYEAGINE_LOAD_GL(viewport, "glViewport")
         SYEAGINE_LOAD_GL(genTextures, "glGenTextures")
         SYEAGINE_LOAD_GL(bindTexture, "glBindTexture")
         SYEAGINE_LOAD_GL(deleteTextures, "glDeleteTextures")
         SYEAGINE_LOAD_GL(texImage2D, "glTexImage2D")
+        SYEAGINE_LOAD_GL(texParameteri, "glTexParameteri")
+        SYEAGINE_LOAD_GL(activeTexture, "glActiveTexture")
+        SYEAGINE_LOAD_GL(pixelStorei, "glPixelStorei")
 
 #undef SYEAGINE_LOAD_GL
         return true;
@@ -154,6 +168,8 @@ GLint vertexComponentCount(VertexFormat format) {
         return 2;
     case VertexFormat::Float3:
         return 3;
+    case VertexFormat::Float4:
+        return 4;
     }
     throw std::invalid_argument("Unsupported OpenGL vertex format");
 }
@@ -195,24 +211,40 @@ class OpenGLBuffer final : public Buffer {
 
 class OpenGLTexture final : public Texture {
   public:
-    OpenGLTexture(OpenGLFunctions &gl, const TextureDesc &desc) : gl_(gl) {
+    OpenGLTexture(OpenGLFunctions &gl, const TextureDesc &desc,
+                  std::span<const std::uint8_t> rgbaPixels)
+        : gl_(gl) {
         if (desc.width == 0 || desc.height == 0 ||
             desc.width > static_cast<std::uint32_t>(std::numeric_limits<GLsizei>::max()) ||
             desc.height > static_cast<std::uint32_t>(std::numeric_limits<GLsizei>::max())) {
             throw std::invalid_argument("Invalid OpenGL texture dimensions");
         }
 
-        const GLenum internalFormat =
-            desc.format == TextureFormat::RGBA8 ? GL_RGBA8 : GL_DEPTH_COMPONENT24;
-        const GLenum format = desc.format == TextureFormat::RGBA8 ? GL_RGBA : GL_DEPTH_COMPONENT;
-        const GLenum type =
-            desc.format == TextureFormat::RGBA8 ? GL_UNSIGNED_BYTE : GL_UNSIGNED_INT;
+        const bool colorTexture = desc.format != TextureFormat::Depth24;
+        const GLenum internalFormat = desc.format == TextureFormat::RGBA8 ? GL_RGBA8
+                                      : desc.format == TextureFormat::SRGBA8 ? GL_SRGB8_ALPHA8
+                                                                            : GL_DEPTH_COMPONENT24;
+        const GLenum format = colorTexture ? GL_RGBA : GL_DEPTH_COMPONENT;
+        const GLenum type = colorTexture ? GL_UNSIGNED_BYTE : GL_UNSIGNED_INT;
+        const std::uint64_t expectedSize = static_cast<std::uint64_t>(desc.width) * desc.height * 4;
+        if (desc.format == TextureFormat::Depth24 && !rgbaPixels.empty()) {
+            throw std::invalid_argument("Depth textures cannot be initialized from RGBA pixels");
+        }
+        if (colorTexture && !rgbaPixels.empty() &&
+            rgbaPixels.size() != expectedSize) {
+            throw std::invalid_argument("RGBA texture data size does not match its dimensions");
+        }
 
         gl_.genTextures(1, &id_);
         gl_.bindTexture(GL_TEXTURE_2D, id_);
+        gl_.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        gl_.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        gl_.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        gl_.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        gl_.pixelStorei(GL_UNPACK_ALIGNMENT, 1);
         gl_.texImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(internalFormat),
                        static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0,
-                       format, type, nullptr);
+                       format, type, rgbaPixels.empty() ? nullptr : rgbaPixels.data());
     }
 
     ~OpenGLTexture() override {
@@ -222,6 +254,7 @@ class OpenGLTexture final : public Texture {
     }
 
   private:
+    friend class OpenGLCommandList;
     OpenGLFunctions &gl_;
     GLuint id_{};
 };
@@ -414,6 +447,19 @@ class OpenGLCommandList final : public CommandList {
         indexBufferBound_ = true;
     }
 
+    void bindTexture(const Texture &texture, std::uint32_t slot) override {
+        requireRecording();
+        if (pipeline_ == nullptr) {
+            throw std::logic_error("Bind a pipeline before binding a texture");
+        }
+        const auto *openGLTexture = dynamic_cast<const OpenGLTexture *>(&texture);
+        if (openGLTexture == nullptr) {
+            throw std::invalid_argument("Expected an OpenGL texture");
+        }
+        gl_.activeTexture(GL_TEXTURE0 + slot);
+        gl_.bindTexture(GL_TEXTURE_2D, openGLTexture->id_);
+    }
+
     void setUniformMat4(std::string_view name, std::span<const float, 16> values) override {
         requireRecording();
         if (pipeline_ == nullptr) {
@@ -423,6 +469,54 @@ class OpenGLCommandList final : public CommandList {
         const GLint location = gl_.getUniformLocation(pipeline_->program(), uniformName.c_str());
         if (location >= 0) {
             gl_.uniformMatrix4fv(location, 1, GL_FALSE, values.data());
+        }
+    }
+
+    void setUniformInt(std::string_view name, int value) override {
+        requireRecording();
+        if (pipeline_ == nullptr) {
+            throw std::logic_error("Bind a pipeline before setting its uniforms");
+        }
+        const std::string uniformName(name);
+        const GLint location = gl_.getUniformLocation(pipeline_->program(), uniformName.c_str());
+        if (location >= 0) {
+            gl_.uniform1i(location, value);
+        }
+    }
+
+    void setUniformFloat(std::string_view name, float value) override {
+        requireRecording();
+        if (pipeline_ == nullptr) {
+            throw std::logic_error("Bind a pipeline before setting its uniforms");
+        }
+        const std::string uniformName(name);
+        const GLint location = gl_.getUniformLocation(pipeline_->program(), uniformName.c_str());
+        if (location >= 0) {
+            gl_.uniform1f(location, value);
+        }
+    }
+
+    void setUniformVec3(std::string_view name, std::span<const float, 3> values) override {
+        requireRecording();
+        if (pipeline_ == nullptr) {
+            throw std::logic_error("Bind a pipeline before setting its uniforms");
+        }
+        const std::string uniformName(name);
+        const GLint location = gl_.getUniformLocation(pipeline_->program(), uniformName.c_str());
+        if (location >= 0) {
+            gl_.uniform3fv(location, 1, values.data());
+        }
+    }
+
+    void setUniformVec4(std::string_view name, std::span<const float, 4> values) override {
+        requireRecording();
+        if (pipeline_ == nullptr) {
+            throw std::logic_error("Bind a pipeline before setting its uniforms");
+        }
+        const std::string uniformName(name);
+        const GLint location = gl_.getUniformLocation(pipeline_->program(), uniformName.c_str());
+        if (location >= 0) {
+            gl_.uniform4fv(location, 1, values.data());
         }
     }
 
@@ -510,8 +604,9 @@ class OpenGLRenderDevice final : public RenderDevice {
         return std::make_unique<OpenGLBuffer>(gl_, desc, initialData);
     }
 
-    [[nodiscard]] std::unique_ptr<Texture> createTexture(const TextureDesc &desc) override {
-        return std::make_unique<OpenGLTexture>(gl_, desc);
+    [[nodiscard]] std::unique_ptr<Texture>
+    createTexture(const TextureDesc &desc, std::span<const std::uint8_t> rgbaPixels) override {
+        return std::make_unique<OpenGLTexture>(gl_, desc, rgbaPixels);
     }
 
     [[nodiscard]] std::unique_ptr<Shader> createShader(const ShaderDesc &desc) override {

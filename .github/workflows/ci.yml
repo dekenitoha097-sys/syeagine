@@ -12,7 +12,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config libglfw3-dev libglm-dev libspdlog-dev libimgui-dev
+          sudo apt-get install -y ninja-build pkg-config libglfw3-dev libglm-dev libspdlog-dev libimgui-dev libassimp-dev libstb-dev
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build
