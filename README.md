@@ -34,10 +34,6 @@ cmake --build build
 
 The core sandbox starts and prints the engine version:
 
-```bash
-./build/syeagine_sandbox
-```
-
 The standalone triangle example opens a window and renders with OpenGL:
 
 ```bash
@@ -73,3 +69,4 @@ For the scene API and examples from entity creation through rendering, see the
 ```bash
 ctest --test-dir build --output-on-failure
 ```
+
